@@ -1,0 +1,147 @@
+{
+  "name": "Meeting Reminder",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/30 * * * *"
+            }
+          ]
+        }
+      },
+      "id": "schedule-1",
+      "name": "Every 30 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendarId": "primary",
+        "returnAll": false,
+        "limit": 20,
+        "options": {
+          "timeMin": "={{ $now.toISO() }}",
+          "timeMax": "={{ $now.plus({hours: 1}).toISO() }}",
+          "singleEvents": true,
+          "orderBy": "startTime"
+        }
+      },
+      "id": "calendar-1",
+      "name": "Get Upcoming Meetings",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1,
+      "position": [450, 300],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "google-calendar",
+          "name": "Google Calendar"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.status }}",
+              "operation": "equals",
+              "value2": "confirmed"
+            }
+          ]
+        }
+      },
+      "id": "filter-1",
+      "name": "Filter Confirmed",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 1,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const meetings = $input.all();\nconst now = new Date();\nconst reminders = [];\n\nfor (const meeting of meetings) {\n  const startTime = new Date(meeting.json.start.dateTime);\n  const minutesUntil = Math.round((startTime - now) / (1000 * 60));\n  \n  // Send reminder if meeting is in 15-30 minutes\n  if (minutesUntil >= 15 && minutesUntil <= 30) {\n    reminders.push({\n      title: meeting.json.summary,\n      start: startTime.toLocaleTimeString(),\n      minutes_until: minutesUntil,\n      location: meeting.json.location || 'No location specified',\n      meet_link: meeting.json.hangoutLink || '',\n      attendees: (meeting.json.attendees || []).map(a => a.email).join(', ')\n    });\n  }\n}\n\nif (reminders.length === 0) {\n  return [];\n}\n\nreturn reminders.map(r => ({ json: r }));"
+      },
+      "id": "code-1",
+      "name": "Check Time",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "channel": "#meetings",
+        "text": "=:bell: *Meeting Reminder*\n\n*{{ $json.title }}*\nStarts in {{ $json.minutes_until }} minutes at {{ $json.start }}\n\n:round_pushpin: Location: {{ $json.location }}\n{{ $json.meet_link ? ':video_camera: Join: ' + $json.meet_link : '' }}\n\n:busts_in_silhouette: Attendees: {{ $json.attendees }}",
+        "otherOptions": {}
+      },
+      "id": "slack-1",
+      "name": "Send Slack Reminder",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2,
+      "position": [1100, 300],
+      "credentials": {
+        "slackApi": {
+          "id": "slack",
+          "name": "Slack"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 30 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Get Upcoming Meetings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Upcoming Meetings": {
+      "main": [
+        [
+          {
+            "node": "Filter Confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Confirmed": {
+      "main": [
+        [
+          {
+            "node": "Check Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Time": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": ["sales", "meetings", "reminders", "calendar"],
+  "triggerCount": 0,
+  "updatedAt": "2024-12-14T10:00:00.000Z",
+  "versionId": "1"
+}

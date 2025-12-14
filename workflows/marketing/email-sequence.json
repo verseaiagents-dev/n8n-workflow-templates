@@ -1,0 +1,231 @@
+{
+  "name": "Email Sequence Trigger",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "start-sequence",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-1",
+      "name": "Start Sequence",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "=Welcome to {{ $json.company_name || 'Our Platform' }}!",
+        "message": "=Hi {{ $json.name }},\n\nWelcome aboard! We're thrilled to have you.\n\nHere's what you can expect:\n- Email 2: Getting started guide (Day 2)\n- Email 3: Pro tips and tricks (Day 5)\n- Email 4: Exclusive offer (Day 7)\n\nIf you have any questions, just reply to this email.\n\nBest regards,\n{{ $json.sender_name || 'The Team' }}",
+        "options": {}
+      },
+      "id": "email-1",
+      "name": "Email 1 - Welcome",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [500, 300],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "gmail",
+          "name": "Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 2,
+        "unit": "days"
+      },
+      "id": "wait-1",
+      "name": "Wait 2 Days",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "=Getting Started with {{ $json.company_name || 'Our Platform' }}",
+        "message": "=Hi {{ $json.name }},\n\nReady to dive in? Here's your quick-start guide:\n\n1. Complete your profile\n2. Explore the dashboard\n3. Set up your first project\n4. Invite team members\n\nNeed help? Check out our documentation or reach out!\n\nBest,\n{{ $json.sender_name || 'The Team' }}",
+        "options": {}
+      },
+      "id": "email-2",
+      "name": "Email 2 - Getting Started",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [900, 300],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "gmail",
+          "name": "Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 3,
+        "unit": "days"
+      },
+      "id": "wait-2",
+      "name": "Wait 3 Days",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [1100, 300]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "=Pro Tips: Get More from {{ $json.company_name || 'Our Platform' }}",
+        "message": "=Hi {{ $json.name }},\n\nHere are some pro tips from our power users:\n\n- Tip 1: Use keyboard shortcuts for faster navigation\n- Tip 2: Set up automated workflows to save time\n- Tip 3: Connect your favorite integrations\n- Tip 4: Check analytics weekly for insights\n\nWhich tip will you try first?\n\nCheers,\n{{ $json.sender_name || 'The Team' }}",
+        "options": {}
+      },
+      "id": "email-3",
+      "name": "Email 3 - Pro Tips",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [1300, 300],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "gmail",
+          "name": "Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 2,
+        "unit": "days"
+      },
+      "id": "wait-3",
+      "name": "Wait 2 Days",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [1500, 300]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "=Special Offer Just for You, {{ $json.name }}!",
+        "message": "=Hi {{ $json.name }},\n\nYou've been with us for a week now, and we want to say thanks!\n\nHere's an exclusive offer: 20% off your next upgrade.\n\nUse code: WELCOME20\n\nValid for the next 48 hours.\n\nQuestions? Just reply!\n\nBest,\n{{ $json.sender_name || 'The Team' }}",
+        "options": {}
+      },
+      "id": "email-4",
+      "name": "Email 4 - Offer",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [1700, 300],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "gmail",
+          "name": "Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: true, email: $json.email, sequence: 'welcome', started: new Date().toISOString() }) }}",
+        "options": {}
+      },
+      "id": "respond-1",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [500, 450]
+    }
+  ],
+  "connections": {
+    "Start Sequence": {
+      "main": [
+        [
+          {
+            "node": "Email 1 - Welcome",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email 1 - Welcome": {
+      "main": [
+        [
+          {
+            "node": "Wait 2 Days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 2 Days": {
+      "main": [
+        [
+          {
+            "node": "Email 2 - Getting Started",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email 2 - Getting Started": {
+      "main": [
+        [
+          {
+            "node": "Wait 3 Days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 3 Days": {
+      "main": [
+        [
+          {
+            "node": "Email 3 - Pro Tips",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email 3 - Pro Tips": {
+      "main": [
+        [
+          {
+            "node": "Wait 2 Days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 2 Days": {
+      "main": [
+        [
+          {
+            "node": "Email 4 - Offer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": ["marketing", "email", "sequence", "onboarding"],
+  "triggerCount": 0,
+  "updatedAt": "2024-12-14T10:00:00.000Z",
+  "versionId": "1"
+}

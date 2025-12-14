@@ -1,0 +1,205 @@
+{
+  "name": "Invoice Reminder",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24
+            }
+          ]
+        }
+      },
+      "id": "schedule-1",
+      "name": "Daily Check",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $env.INVOICES_SHEET_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Invoices",
+          "mode": "name"
+        },
+        "options": {
+          "returnAllMatches": true
+        }
+      },
+      "id": "sheets-1",
+      "name": "Get Invoices",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [450, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "google-sheets",
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.status }}",
+              "operation": "equals",
+              "value2": "pending"
+            }
+          ]
+        }
+      },
+      "id": "filter-pending",
+      "name": "Filter Pending",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 1,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst today = new Date();\nconst overdueItems = [];\nconst upcomingItems = [];\n\nfor (const item of items) {\n  const dueDate = new Date(item.json.due_date);\n  const diffDays = Math.ceil((dueDate - today) / (1000 * 60 * 60 * 24));\n  \n  if (diffDays < 0) {\n    overdueItems.push({\n      ...item.json,\n      days_overdue: Math.abs(diffDays),\n      status_label: 'OVERDUE'\n    });\n  } else if (diffDays <= 3) {\n    upcomingItems.push({\n      ...item.json,\n      days_until_due: diffDays,\n      status_label: 'DUE SOON'\n    });\n  }\n}\n\nreturn [\n  { json: { type: 'overdue', invoices: overdueItems, count: overdueItems.length } },\n  { json: { type: 'upcoming', invoices: upcomingItems, count: upcomingItems.length } }\n];"
+      },
+      "id": "code-1",
+      "name": "Check Due Dates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.count }}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      },
+      "id": "if-any",
+      "name": "Any Invoices?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1050, 300]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $env.FINANCE_EMAIL }}",
+        "subject": "=Invoice Alert: {{ $json.count }} {{ $json.type }} invoices",
+        "message": "=Invoice Status Report\n\n{{ $json.type === 'overdue' ? 'OVERDUE INVOICES' : 'INVOICES DUE SOON' }}\n----------------------------------------\n\n{{ $json.invoices.map(inv => `- Invoice #${inv.invoice_number}: ${inv.client_name} - $${inv.amount} (${inv.status_label}${inv.days_overdue ? ` - ${inv.days_overdue} days overdue` : inv.days_until_due !== undefined ? ` - Due in ${inv.days_until_due} days` : ''})`).join('\\n') }}\n\n----------------------------------------\nTotal: {{ $json.count }} invoices requiring attention\n\nPlease take action on these invoices.\n\n---\nAutomated by n8n Invoice Reminder",
+        "options": {}
+      },
+      "id": "email-1",
+      "name": "Send Reminder",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [1250, 200],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "gmail",
+          "name": "Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "channel": "#finance",
+        "text": "=:receipt: *Invoice Alert*\n\n{{ $json.type === 'overdue' ? ':warning: OVERDUE' : ':calendar: DUE SOON' }}: {{ $json.count }} invoice(s)\n\n{{ $json.invoices.map(inv => `- #${inv.invoice_number}: ${inv.client_name} - $${inv.amount}`).join('\\n') }}",
+        "otherOptions": {}
+      },
+      "id": "slack-1",
+      "name": "Notify Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2,
+      "position": [1250, 350],
+      "credentials": {
+        "slackApi": {
+          "id": "slack",
+          "name": "Slack"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Daily Check": {
+      "main": [
+        [
+          {
+            "node": "Get Invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Invoices": {
+      "main": [
+        [
+          {
+            "node": "Filter Pending",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Pending": {
+      "main": [
+        [
+          {
+            "node": "Check Due Dates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Due Dates": {
+      "main": [
+        [
+          {
+            "node": "Any Invoices?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Invoices?": {
+      "main": [
+        [
+          {
+            "node": "Send Reminder",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Notify Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": ["operations", "finance", "invoices", "reminders"],
+  "triggerCount": 0,
+  "updatedAt": "2024-12-14T10:00:00.000Z",
+  "versionId": "1"
+}
